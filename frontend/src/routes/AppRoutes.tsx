@@ -6,6 +6,8 @@ import {
   Navigate,
 } from 'react-router-dom'
 
+import AdminDashboard from '../pages/AdminDashboard'
+
 import TripManagement from '../pages/TripManagement'
 
 import Login from '../features/auth/Login'
@@ -14,7 +16,7 @@ import Register from '../features/auth/Register'
 import ProtectedRoute from './ProtectedRoute'
 import DashboardLayout from '../layouts/DashboardLayout'
 
-import Dashboard from '../pages/Dashboard'
+
 import PassengerDashboard from '../pages/PassengerDashboard'
 import OwnerDashboard from '../pages/OwnerDashboard'
 import ConductorDashboard from '../pages/ConductorDashboard'
@@ -120,20 +122,16 @@ function AppRoutes() {
           </Route>
         </Route>
 
-        {/* Admin Routes */}
+    {/* Admin Routes */}
         <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
           <Route element={<DashboardLayout />}>
             <Route
               path="/admin/dashboard"
-              element={
-                <Dashboard
-                  title="Admin Dashboard"
-                  description="Manage the B-Ticket platform."
-                />
-              }
+              element={<AdminDashboard />}
             />
           </Route>
         </Route>
+        
 
         {/* Unknown Routes */}
         <Route

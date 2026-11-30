@@ -233,4 +233,136 @@ async getProfile(userId: number) {
   }
 }
 
+
+
+
+async createOwner(data: any) {
+    const name = data.name?.trim();
+    const email = data.email?.trim().toLowerCase();
+    const phone = data.phone?.trim();
+
+    if (!name || !email || !data.password || !phone) {
+      throw new BadRequestException(
+        'Name, email, password and phone are required',
+      );
+    }
+
+    const users = await db.orm.public.User.all();
+
+    if (users.some((u) => u.email.toLowerCase() === email)) {
+      throw new BadRequestException('Email is already registered');
+    }
+
+    if (users.some((u) => u.phone === phone)) {
+      throw new BadRequestException('Phone number is already registered');
+    }
+
+    const passwordHash = await bcrypt.hash(data.password, 10);
+
+    const owner = await db.orm.public.User.create({
+      name,
+      email,
+      passwordHash,
+      phone,
+      role: 'OWNER',
+      isActive: true,
+    });
+
+    const { passwordHash: _, ...safeOwner } = owner;
+    return safeOwner;
+  }
+
+  async getAllOwners() {
+    const users = await db.orm.public.User.all();
+    const buses = await db.orm.public.Bus.all();
+
+    return users
+      .filter((user) => user.role === 'OWNER')
+      .map((owner) => {
+        const ownerBuses = buses.filter((b) => b.ownerId === owner.id);
+        const ownerConductors = users.filter(
+          (u) => u.role === 'CONDUCTOR' && u.ownerId === owner.id,
+        );
+
+        return {
+          id: owner.id,
+          name: owner.name,
+          email: owner.email,
+          phone: owner.phone,
+          isActive: owner.isActive,
+          totalBuses: ownerBuses.length,
+          totalConductors: ownerConductors.length,
+        };
+      });
+  }
+
+  async updateOwnerStatus(ownerId: number, isActive: boolean) {
+    if (!Number.isInteger(ownerId) || ownerId <= 0) {
+      throw new BadRequestException('Valid owner ID is required');
+    }
+
+    if (typeof isActive !== 'boolean') {
+      throw new BadRequestException('isActive must be a boolean');
+    }
+
+    const users = await db.orm.public.User.all();
+    const owner = users.find(
+      (user) => user.id === ownerId && user.role === 'OWNER',
+    );
+
+    if (!owner) {
+      throw new BadRequestException('Owner not found');
+    }
+
+    const updated = await db.orm.public.User.where({ id: ownerId }).update({
+      isActive,
+    });
+
+    if (!updated) {
+      throw new BadRequestException('Unable to update owner status');
+    }
+
+    return {
+      id: updated.id,
+      name: updated.name,
+      email: updated.email,
+      phone: updated.phone,
+      isActive: updated.isActive,
+    };
+  }
+
+  async getAdminOverview() {
+    const users = await db.orm.public.User.all();
+    const buses = await db.orm.public.Bus.all();
+    const routes = await db.orm.public.Route.all();
+    const trips = await db.orm.public.Trip.all();
+    const tickets = await db.orm.public.Ticket.all();
+    const payments = await db.orm.public.Payment.all();
+
+    const totalOwners = users.filter((u) => u.role === 'OWNER').length;
+    const totalConductors = users.filter((u) => u.role === 'CONDUCTOR').length;
+    const totalPassengers = users.filter((u) => u.role === 'PASSENGER').length;
+
+    const paidTickets = tickets.filter((t) => {
+      const payment = payments.find((p) => p.ticketId === t.id);
+      return t.status === 'ISSUED' || payment?.status === 'SUCCESS';
+    });
+
+    const totalRevenue = paidTickets.reduce(
+      (sum, t) => sum + (Number(t.fareAmount) || 0),
+      0,
+    );
+
+    return {
+      totalOwners,
+      totalConductors,
+      totalPassengers,
+      totalBuses: buses.length,
+      totalRoutes: routes.length,
+      totalTrips: trips.length,
+      totalTicketsSold: paidTickets.length,
+      totalRevenue: Math.round((totalRevenue + Number.EPSILON) * 100) / 100,
+    };
+  }
+
 }

@@ -105,4 +105,36 @@ async updateConductorStatus(
   );
 }
 
+
+@Post('owner')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  async createOwner(@Body() body: any) {
+    return this.authService.createOwner(body);
+  }
+
+  @Get('owners')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  getAllOwners() {
+    return this.authService.getAllOwners();
+  }
+
+  @Patch('owners/:ownerId/status')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  async updateOwnerStatus(
+    @Param('ownerId', ParseIntPipe) ownerId: number,
+    @Body() data: { isActive: boolean },
+  ) {
+    return this.authService.updateOwnerStatus(ownerId, data.isActive);
+  }
+
+  @Get('admin/overview')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  getAdminOverview() {
+    return this.authService.getAdminOverview();
+  }
+
 }

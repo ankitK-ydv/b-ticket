@@ -4,6 +4,8 @@ import api from '../services/api'
 
 import { useNavigate } from 'react-router-dom'
 
+import LiveBusMap, { type LiveTripPin } from '../components/LiveBusMap'
+
 interface Stop {
   id: number
   name: string
@@ -98,6 +100,27 @@ const [myTickets, setMyTickets] = useState<PassengerTicket[]>([])
 const [loadingTickets, setLoadingTickets] = useState(true)
 const [ticketError, setTicketError] = useState('')
 const [ticketTab, setTicketTab] = useState<TicketTab>('CURRENT')
+
+const [liveTrips, setLiveTrips] = useState<LiveTripPin[]>([])
+  const [focusedLiveTripId, setFocusedLiveTripId] = useState<number | null>(null)
+
+  useEffect(() => {
+    const fetchLiveBuses = async () => {
+      try {
+        const res = await api.get<LiveTripPin[]>('/trips/live')
+        setLiveTrips(res.data)
+      } catch (err) {
+        console.error('Passenger live buses error:', err)
+      }
+    }
+
+    void fetchLiveBuses()
+    const interval = setInterval(() => {
+      void fetchLiveBuses()
+    }, 5000)
+
+    return () => clearInterval(interval)
+  }, [])
 
 
   useEffect(() => {
@@ -378,6 +401,70 @@ const displayedTickets =
               </svg>
             )}
           </button>
+        </section>
+
+
+        {/* Live Active Buses Map */}
+        <section className="my-10 rounded-3xl border border-slate-200 bg-white p-6 shadow-lg shadow-slate-200/40 sm:p-8">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-green-500 animate-pulse" />
+                <h2 className="text-2xl font-bold text-slate-900">
+                  Live Bus Tracker
+                </h2>
+              </div>
+              <p className="mt-1 text-sm text-slate-500">
+                Track active buses currently on the road in real time.
+              </p>
+            </div>
+
+            <span className="rounded-full bg-green-50 px-4 py-1.5 text-sm font-semibold text-green-700">
+              {liveTrips.length} Live {liveTrips.length === 1 ? 'Bus' : 'Buses'}
+            </span>
+          </div>
+
+          <LiveBusMap
+            trips={liveTrips}
+            selectedTripId={focusedLiveTripId}
+            heightClass="h-80"
+          />
+
+          {liveTrips.length === 0 ? (
+            <p className="mt-4 text-center text-sm text-slate-500">
+              No buses are currently live on route right now.
+            </p>
+          ) : (
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {liveTrips.map((trip) => (
+                <button
+                  key={trip.tripId}
+                  type="button"
+                  onClick={() => setFocusedLiveTripId(trip.tripId)}
+                  className={`rounded-2xl border p-4 text-left transition ${
+                    focusedLiveTripId === trip.tripId
+                      ? 'border-blue-600 bg-blue-50/50'
+                      : 'border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900">
+                      {trip.bus?.busNumber ?? `Bus #${trip.tripId}`}
+                    </span>
+                    <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-700">
+                      ON ROUTE
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-medium text-slate-700">
+                    {trip.route?.name}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {trip.routeDirection?.name}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
         </section>
 
         

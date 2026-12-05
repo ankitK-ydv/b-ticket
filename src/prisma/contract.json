@@ -794,10 +794,45 @@
                   "kind": "scalar"
                 }
               },
+              "isLiveTracking": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "latitude": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "locationUpdatedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "longitude": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
               "routeDirectionId": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "speed": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
                   "kind": "scalar"
                 }
               },
@@ -834,8 +869,23 @@
                 "id": {
                   "column": "id"
                 },
+                "isLiveTracking": {
+                  "column": "isLiveTracking"
+                },
+                "latitude": {
+                  "column": "latitude"
+                },
+                "locationUpdatedAt": {
+                  "column": "locationUpdatedAt"
+                },
+                "longitude": {
+                  "column": "longitude"
+                },
                 "routeDirectionId": {
                   "column": "routeDirectionId"
+                },
+                "speed": {
+                  "column": "speed"
                 },
                 "status": {
                   "column": "status"
@@ -1623,10 +1673,39 @@
                   "nativeType": "int4",
                   "nullable": false
                 },
+                "isLiveTracking": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "latitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": true
+                },
+                "locationUpdatedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "longitude": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": true
+                },
                 "routeDirectionId": {
                   "codecId": "pg/int4@1",
                   "nativeType": "int4",
                   "nullable": false
+                },
+                "speed": {
+                  "codecId": "pg/float8@1",
+                  "nativeType": "float8",
+                  "nullable": true
                 },
                 "status": {
                   "codecId": "pg/text@1",
@@ -1805,7 +1884,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2ccc329ef0c1437e033608ebd0c768680250782bb12441609b7714f51aefe5ad"
+    "storageHash": "c92af8cfd5c97d9a68c1f8c299f78152987aa1ce49971b8c6e34cf309f0f604a"
   },
   "capabilities": {
     "postgres": {

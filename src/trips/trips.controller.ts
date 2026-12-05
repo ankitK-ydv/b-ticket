@@ -4,6 +4,7 @@ import {
   Body,
   Controller,
   Get,
+  Patch,
   Post,
   Req,
   UseGuards,
@@ -61,6 +62,51 @@ async getAvailableTrips(
     date,
   });
 }
+
+
+// Owner: Get all live/active fleet trips
+  @Get('owner/live')
+  @Roles('OWNER')
+  async getOwnerLiveTrips(@Req() req: any) {
+    return this.tripsService.getOwnerLiveTrips(Number(req.user.sub));
+  }
+
+  // Passenger / Public: Get all live active trips
+  @Get('live')
+  @Public()
+  async getActiveLiveTrips() {
+    return this.tripsService.getActiveLiveTrips();
+  }
+
+  // Conductor: Broadcast live GPS coordinates
+  @Post(':tripId/location')
+  @Roles('CONDUCTOR')
+  async updateTripLocation(
+    @Param('tripId', ParseIntPipe) tripId: number,
+    @Body() data: { latitude: number; longitude: number; speed?: number },
+    @Req() req: any,
+  ) {
+    return this.tripsService.updateTripLocation(
+      tripId,
+      Number(req.user.sub),
+      data,
+    );
+  }
+
+  // Conductor: Stop GPS broadcast / Complete trip
+  @Patch(':tripId/location/stop')
+  @Roles('CONDUCTOR')
+  async stopTripLocation(
+    @Param('tripId', ParseIntPipe) tripId: number,
+    @Body() data: { completeTrip?: boolean },
+    @Req() req: any,
+  ) {
+    return this.tripsService.stopTripLocation(
+      tripId,
+      Number(req.user.sub),
+      Boolean(data?.completeTrip),
+    );
+  }
 
   // Owner: Get trip by ID
   @Get(':tripId')

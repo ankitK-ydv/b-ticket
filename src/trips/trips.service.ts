@@ -636,4 +636,227 @@ async getAvailableTrips(data: any) {
 
 
 
+// Conductor: Broadcast live GPS location & mark trip IN_PROGRESS
+  async updateTripLocation(
+    tripId: number,
+    conductorId: number,
+    data: { latitude: number; longitude: number; speed?: number },
+  ) {
+    if (!Number.isInteger(tripId) || tripId <= 0) {
+      throw new BadRequestException('Valid trip ID is required');
+    }
+
+    const lat = Number(data.latitude);
+    const lng = Number(data.longitude);
+
+    if (
+      !Number.isFinite(lat) ||
+      lat < -90 ||
+      lat > 90 ||
+      !Number.isFinite(lng) ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      throw new BadRequestException(
+        'Valid latitude (-90..90) and longitude (-180..180) are required',
+      );
+    }
+
+    const trips = await db.orm.public.Trip.all();
+    const trip = trips.find((item) => item.id === tripId);
+
+    if (!trip || trip.conductorId !== conductorId) {
+      throw new NotFoundException('Assigned trip not found');
+    }
+
+    if (trip.status === 'CANCELLED' || trip.status === 'COMPLETED') {
+      throw new BadRequestException(
+        `Cannot broadcast GPS for a ${trip.status.toLowerCase()} trip`,
+      );
+    }
+
+    const now = Temporal.Now.instant();
+    const speed =
+      data.speed !== undefined && Number.isFinite(Number(data.speed))
+        ? Number(data.speed)
+        : null;
+
+    const updated = await db.orm.public.Trip.where({ id: tripId }).update({
+      latitude: lat,
+      longitude: lng,
+      speed,
+      isLiveTracking: true,
+      locationUpdatedAt: now,
+      status: trip.status === 'SCHEDULED' ? 'IN_PROGRESS' : trip.status,
+    });
+
+    if (!updated) {
+      throw new BadRequestException('Unable to update trip location');
+    }
+
+    return {
+      tripId: updated.id,
+      status: updated.status,
+      latitude: updated.latitude,
+      longitude: updated.longitude,
+      speed: updated.speed,
+      isLiveTracking: updated.isLiveTracking,
+      locationUpdatedAt: updated.locationUpdatedAt,
+    };
+  }
+
+  // Owner: Get all active/live trips for this owner's fleet
+  async getOwnerLiveTrips(ownerId: number) {
+    const trips = await db.orm.public.Trip.all();
+    const buses = await db.orm.public.Bus.all();
+    const directions = await db.orm.public.RouteDirection.all();
+    const routes = await db.orm.public.Route.all();
+    const users = await db.orm.public.User.all();
+
+    return trips
+      .filter((trip) => {
+        const bus = buses.find((b) => b.id === trip.busId);
+        return (
+          bus?.ownerId === ownerId &&
+          (trip.isLiveTracking === true || trip.status === 'IN_PROGRESS')
+        );
+      })
+      .map((trip) => {
+        const bus = buses.find((b) => b.id === trip.busId);
+        const direction = directions.find(
+          (d) => d.id === trip.routeDirectionId,
+        );
+        const route = routes.find((r) => r.id === direction?.routeId);
+        const conductor = users.find((u) => u.id === trip.conductorId);
+
+        return {
+          tripId: trip.id,
+          status: trip.status,
+          departureTime: trip.departureTime,
+          latitude: trip.latitude,
+          longitude: trip.longitude,
+          speed: trip.speed,
+          isLiveTracking: trip.isLiveTracking,
+          locationUpdatedAt: trip.locationUpdatedAt,
+          bus: bus
+            ? {
+                id: bus.id,
+                busNumber: bus.busNumber,
+                registrationNumber: bus.registrationNumber,
+              }
+            : null,
+          route: route
+            ? {
+                id: route.id,
+                name: route.name,
+                code: route.code,
+              }
+            : null,
+          routeDirection: direction
+            ? {
+                id: direction.id,
+                name: direction.name,
+                code: direction.code,
+              }
+            : null,
+          conductor: conductor
+            ? {
+                id: conductor.id,
+                name: conductor.name,
+                phone: conductor.phone,
+              }
+            : null,
+        };
+      });
+  }
+
+  // Passenger / Public: Get all currently active/live trips
+  async getActiveLiveTrips() {
+    const trips = await db.orm.public.Trip.all();
+    const buses = await db.orm.public.Bus.all();
+    const directions = await db.orm.public.RouteDirection.all();
+    const routes = await db.orm.public.Route.all();
+
+    return trips
+      .filter(
+        (trip) =>
+          trip.status !== 'CANCELLED' &&
+          trip.status !== 'COMPLETED' &&
+          (trip.isLiveTracking === true || trip.status === 'IN_PROGRESS'),
+      )
+      .map((trip) => {
+        const bus = buses.find((b) => b.id === trip.busId);
+        const direction = directions.find(
+          (d) => d.id === trip.routeDirectionId,
+        );
+        const route = routes.find((r) => r.id === direction?.routeId);
+
+        return {
+          tripId: trip.id,
+          status: trip.status,
+          departureTime: trip.departureTime,
+          latitude: trip.latitude,
+          longitude: trip.longitude,
+          speed: trip.speed,
+          isLiveTracking: trip.isLiveTracking,
+          locationUpdatedAt: trip.locationUpdatedAt,
+          bus: bus
+            ? {
+                id: bus.id,
+                busNumber: bus.busNumber,
+                registrationNumber: bus.registrationNumber,
+              }
+            : null,
+          route: route
+            ? {
+                id: route.id,
+                name: route.name,
+                code: route.code,
+              }
+            : null,
+          routeDirection: direction
+            ? {
+                id: direction.id,
+                name: direction.name,
+                code: direction.code,
+              }
+            : null,
+        };
+      });
+  }
+
+  // Conductor: Stop GPS broadcast (and optionally complete trip)
+  async stopTripLocation(
+    tripId: number,
+    conductorId: number,
+    completeTrip = false,
+  ) {
+    if (!Number.isInteger(tripId) || tripId <= 0) {
+      throw new BadRequestException('Valid trip ID is required');
+    }
+
+    const trips = await db.orm.public.Trip.all();
+    const trip = trips.find((item) => item.id === tripId);
+
+    if (!trip || trip.conductorId !== conductorId) {
+      throw new NotFoundException('Assigned trip not found');
+    }
+
+    const updated = await db.orm.public.Trip.where({ id: tripId }).update({
+      isLiveTracking: false,
+      status: completeTrip ? 'COMPLETED' : trip.status,
+    });
+
+    if (!updated) {
+      throw new BadRequestException('Unable to stop trip location');
+    }
+
+    return {
+      tripId: updated.id,
+      status: updated.status,
+      isLiveTracking: updated.isLiveTracking,
+    };
+  }
+
+
 }
